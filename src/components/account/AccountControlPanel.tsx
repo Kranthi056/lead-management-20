@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   Eye,
+  History,
   KeyRound,
   Mail,
   Plus,
@@ -17,7 +18,7 @@ import {
 } from 'lucide-react';
 import { ROLES, type UserRole } from '@/src/lib/roles';
 import { cn, fmtD } from '@/src/lib/utils';
-import { usersApi, type ManagedUser } from '@/src/services/authApi';
+import { usersApi, type AuditLogItem, type ManagedUser } from '@/src/services/authApi';
 import { Button } from '@/src/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/ui/card';
 import { FieldLabel, Input, SelectNative } from '@/src/components/ui/input';
@@ -75,6 +76,8 @@ interface AccountControlPanelProps {
 
 export function AccountControlPanel({ focusTrigger, onNotify }: AccountControlPanelProps) {
   const [users, setUsers] = React.useState<ManagedUser[]>([]);
+  const [auditLogs, setAuditLogs] = React.useState<AuditLogItem[]>([]);
+  const [listTab, setListTab] = React.useState<'accounts' | 'audit'>('accounts');
   const [smtpConfigured, setSmtpConfigured] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState('');
@@ -114,8 +117,12 @@ export function AccountControlPanel({ focusTrigger, onNotify }: AccountControlPa
     setLoading(true);
     setLoadError('');
     try {
-      const res = await usersApi.list();
+      const [res, aRes] = await Promise.all([
+        usersApi.list(),
+        usersApi.listAuditLogs(80).catch(() => ({ logs: [] as AuditLogItem[] })),
+      ]);
       setUsers(res.users);
+      setAuditLogs(aRes.logs);
       setSmtpConfigured(res.smtpConfigured);
       setSelectedUser((prev) =>
         prev ? res.users.find((u) => u.id === prev.id) || null : null,
@@ -501,14 +508,18 @@ export function AccountControlPanel({ focusTrigger, onNotify }: AccountControlPa
         </div>
       )}
 
-      {/* Existing Accounts Card */}
+      {/* Existing Accounts & Audit Log Card */}
       <Card className="overflow-hidden">
         <CardHeader className="pb-3 border-b border-slate-100">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-sm">Employee Accounts ({counts.total})</CardTitle>
+              <CardTitle className="text-sm">
+                {listTab === 'accounts' ? `Employee Accounts (${counts.total})` : `Security Audit Log (${auditLogs.length})`}
+              </CardTitle>
               <CardDescription className="text-[11px] tabular-nums">
-                {counts.active} active · {counts.pending} pending invitation
+                {listTab === 'accounts'
+                  ? `${counts.active} active · ${counts.pending} pending invitation`
+                  : 'Recent authentication, role, permission & communication events'}
               </CardDescription>
             </div>
             <Button
@@ -516,37 +527,63 @@ export function AccountControlPanel({ focusTrigger, onNotify }: AccountControlPa
               variant="ghost"
               onClick={loadAccounts}
               disabled={loading}
-              aria-label="Refresh accounts"
+              aria-label="Refresh accounts and audit log"
               className="h-7 px-2"
             >
               <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search accounts…"
-                className="pl-8 h-8 text-xs"
-              />
-            </div>
-            <SelectNative
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              aria-label="Filter accounts by role"
-              className="h-8 text-xs"
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 mt-2 w-full">
+            <button
+              type="button"
+              onClick={() => setListTab('accounts')}
+              className={cn(
+                'flex-1 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors',
+                listTab === 'accounts' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800',
+              )}
             >
-              <option value="">All roles</option>
-              <option value="super_admin">Super Admin</option>
-              <option value="executive">Executive</option>
-              <option value="director">Director</option>
-              <option value="seo_manager">SEO Manager</option>
-              <option value="marketing_manager">Marketing Manager</option>
-            </SelectNative>
+              Accounts ({counts.total})
+            </button>
+            <button
+              type="button"
+              onClick={() => setListTab('audit')}
+              className={cn(
+                'flex-1 px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors',
+                listTab === 'audit' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800',
+              )}
+            >
+              <History className="w-3 h-3" />
+              Audit Log ({auditLogs.length})
+            </button>
           </div>
+
+          {listTab === 'accounts' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search accounts…"
+                  className="pl-8 h-8 text-xs"
+                />
+              </div>
+              <SelectNative
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                aria-label="Filter accounts by role"
+                className="h-8 text-xs"
+              >
+                <option value="">All roles</option>
+                <option value="super_admin">Super Admin</option>
+                <option value="executive">Executive</option>
+                <option value="director">Director</option>
+                <option value="seo_manager">SEO Manager</option>
+                <option value="marketing_manager">Marketing Manager</option>
+              </SelectNative>
+            </div>
+          )}
         </CardHeader>
 
         <CardContent className="p-0">
@@ -557,7 +594,30 @@ export function AccountControlPanel({ focusTrigger, onNotify }: AccountControlPa
           )}
 
           {loading ? (
-            <p className="py-8 text-center text-xs text-slate-400">Loading accounts…</p>
+            <p className="py-8 text-center text-xs text-slate-400">Loading…</p>
+          ) : listTab === 'audit' ? (
+            auditLogs.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-400">No audit events recorded yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+                {auditLogs.map((log) => (
+                  <div key={log.id} className="p-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-semibold text-[var(--color-brand)] truncate">
+                        {log.event}
+                      </span>
+                      <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
+                        {fmtDateTime(log.createdAt)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 truncate">
+                      {log.actorEmail || 'system'}
+                      {log.targetEmail ? ` → ${log.targetEmail}` : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : filteredUsers.length === 0 ? (
             <p className="py-8 text-center text-xs text-slate-400">
               {users.length === 0 ? 'No accounts created yet.' : 'No accounts match your filter.'}

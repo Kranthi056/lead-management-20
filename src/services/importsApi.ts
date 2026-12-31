@@ -73,7 +73,7 @@ export interface ImportBatchDTO {
   sheetId: string;
   sheetCode: string;
   sheetName: string;
-  productId: string;
+  productId: string | null;
   productName: string;
   templateId?: string | null;
   templateVersionId?: string | null;
@@ -189,7 +189,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const importsApi = {
   async getProducts(includeInactive = false): Promise<Product[]> {
-    const qs = includeInactive ? '?includeInactive=1' : '';
+    const qs = includeInactive ? '?includeInactive=true' : '';
     const data = await req<{ products: Product[] }>(`/api/products${qs}`);
     return data.products;
   },
@@ -211,6 +211,17 @@ export const importsApi = {
       body: JSON.stringify(payload),
     });
     return data.product;
+  },
+
+  async deleteProduct(id: string): Promise<{
+    deleted: boolean;
+    id: string;
+    name: string;
+    preservedCounts: { leads: number; sheets: number; batches: number; templates: number };
+  }> {
+    return req(`/api/products/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
   },
 
   async getUploadSheets(productId?: string): Promise<{
@@ -239,7 +250,7 @@ export const importsApi = {
   },
 
   async uploadBatch(payload: {
-    productId: string;
+    productId?: string;
     sheetName: string;
     description?: string;
     templateId?: string;

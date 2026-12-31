@@ -12,14 +12,12 @@ import {
   GitBranch,
   Layers,
   LayoutDashboard,
-  Map as MapIcon,
   Megaphone,
   MessageSquare,
   Pin,
   PinOff,
   PlusCircle,
   Settings,
-  ShieldCheck,
   TrendingUp,
   UserCheck,
   UserCog,
@@ -53,9 +51,7 @@ const ICON_MAP = {
   import: FileSpreadsheet,
   team: UserCog,
   employees: UserCheck,
-  users: ShieldCheck,
   performance: TrendingUp,
-  state_analysis: MapIcon,
   communication: MessageSquare,
   notifications: Bell,
   reports: BarChart3,
@@ -269,8 +265,6 @@ export function LeftSidebar({
             permissions.viewSeoPerformance ||
             permissions.viewDirectorPerformance
           );
-        case 'state_analysis':
-          return permissions.viewStateAnalysis;
         case 'leads':
           return permissions.viewAllLeads || permissions.viewSheetManagement;
         case 'sheets':

@@ -53,6 +53,7 @@ export interface StateAnalysisData {
   };
   trends: {
     daily: Array<{ date: string; count: number }>;
+    weekly: Array<{ week: string; count: number }>;
     monthly: Array<{ month: string; count: number }>;
   };
   sampleCrossStateMismatch: Array<{

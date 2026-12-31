@@ -12,7 +12,7 @@ export const importsRouter = Router();
 importsRouter.use(requireAuth, requireRole('super_admin', 'marketing_manager'));
 
 const uploadSchema = z.object({
-  productId: z.string().min(1, 'Product selection is required.'),
+  productId: z.string().trim().optional().default(''),
   sheetName: z.string().trim().min(2, 'Sheet Name is required.').max(160),
   description: z.string().trim().max(500).optional(),
   templateId: z.string().trim().optional(),

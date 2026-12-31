@@ -4,9 +4,10 @@ import type { Lead, ReportDoc, TeamMember } from '@/src/lib/types';
 import type { UserRole } from '@/src/lib/roles';
 import { buildAnalyticsDoc, buildAnalyticsHTML, downloadReportDoc } from '@/src/lib/reports';
 import { performanceApi } from '@/src/services/performanceApi';
-import { today } from '@/src/lib/utils';
+import { cn, today } from '@/src/lib/utils';
 import { Button } from '@/src/components/ui/button';
 import { FieldLabel, SelectNative } from '@/src/components/ui/input';
+import { StateAnalysisSection } from '@/src/components/state/StateAnalysisSection';
 
 interface ReportsPageProps {
   leads: Lead[];
@@ -31,6 +32,7 @@ export function ReportsPage({
   const isSeo = role === 'seo_manager';
   const [who, setWho] = React.useState(isExecutive ? currentUser : '__all');
   const [range, setRange] = React.useState('30');
+  const [reportTab, setReportTab] = React.useState<'standard' | 'state'>('standard');
 
   React.useEffect(() => {
     if (isExecutive && who !== currentUser) {
@@ -113,63 +115,99 @@ export function ReportsPage({
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card flex flex-wrap items-end gap-3">
-        <FieldLabel className="w-[200px]">
-          <span>Report for</span>
-          <SelectNative
-            value={effectiveWho}
-            disabled={isExecutive}
-            onChange={(e) => setWho(e.target.value)}
-          >
-            {!isExecutive && <option value="__all">Whole team</option>}
-            {peopleList.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-            {hasUnassigned && <option value="__none">Unassigned leads</option>}
-          </SelectNative>
-        </FieldLabel>
-
-        <FieldLabel className="w-[220px]">
-          <span>Period (by enquiry date)</span>
-          <SelectNative value={range} onChange={(e) => setRange(e.target.value)}>
-            <option value="1">Daily (today)</option>
-            <option value="7">Weekly (last 7 days)</option>
-            <option value="15">Fortnightly (last 15 days)</option>
-            <option value="30">Monthly (last 30 days)</option>
-            <option value="90">Quarterly (last 90 days)</option>
-            <option value="365">Yearly (last 12 months)</option>
-            <option value="all">All time</option>
-          </SelectNative>
-        </FieldLabel>
-
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          <Button onClick={openFull}>
-            <Maximize2 className="w-4 h-4" />
-            Open full report
-          </Button>
-          <Button variant="outline" onClick={exportCsv}>
-            <Download className="w-4 h-4" />
-            Export CSV
-          </Button>
-          <Button variant="outline" onClick={downloadOne}>
-            <Download className="w-4 h-4" />
-            Download report
-          </Button>
-          {!isExecutive && (
-            <Button variant="outline" onClick={downloadAll}>
-              <FileDown className="w-4 h-4" />
-              Download all users
-            </Button>
+      <div className="flex items-center gap-1.5 border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setReportTab('standard')}
+          className={cn(
+            'rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
+            reportTab === 'standard'
+              ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
           )}
-        </div>
+        >
+          Standard Analytics Report
+        </button>
+        <button
+          type="button"
+          onClick={() => setReportTab('state')}
+          className={cn(
+            'rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors',
+            reportTab === 'state'
+              ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white'
+              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
+          )}
+        >
+          State-wise Report
+        </button>
       </div>
 
-      <div
-        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-card"
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      {reportTab === 'standard' ? (
+        <>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-card flex flex-wrap items-end gap-3">
+            <FieldLabel className="w-[200px]">
+              <span>Report for</span>
+              <SelectNative
+                value={effectiveWho}
+                disabled={isExecutive}
+                onChange={(e) => setWho(e.target.value)}
+              >
+                {!isExecutive && <option value="__all">Whole team</option>}
+                {peopleList.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+                {hasUnassigned && <option value="__none">Unassigned leads</option>}
+              </SelectNative>
+            </FieldLabel>
+
+            <FieldLabel className="w-[220px]">
+              <span>Period (by enquiry date)</span>
+              <SelectNative value={range} onChange={(e) => setRange(e.target.value)}>
+                <option value="1">Daily (today)</option>
+                <option value="7">Weekly (last 7 days)</option>
+                <option value="15">Fortnightly (last 15 days)</option>
+                <option value="30">Monthly (last 30 days)</option>
+                <option value="90">Quarterly (last 90 days)</option>
+                <option value="365">Yearly (last 12 months)</option>
+                <option value="all">All time</option>
+              </SelectNative>
+            </FieldLabel>
+
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <Button onClick={openFull}>
+                <Maximize2 className="w-4 h-4" />
+                Open full report
+              </Button>
+              <Button variant="outline" onClick={exportCsv}>
+                <Download className="w-4 h-4" />
+                Export CSV
+              </Button>
+              <Button variant="outline" onClick={downloadOne}>
+                <Download className="w-4 h-4" />
+                Download report
+              </Button>
+              {!isExecutive && (
+                <Button variant="outline" onClick={downloadAll}>
+                  <FileDown className="w-4 h-4" />
+                  Download all users
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div
+            className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-card"
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        </>
+      ) : (
+        <StateAnalysisSection
+          role={role || 'executive'}
+          title="State-wise Report Breakdown"
+        />
+      )}
     </div>
   );
 }

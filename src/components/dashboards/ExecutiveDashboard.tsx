@@ -42,6 +42,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src
 import { FieldLabel, Input, SelectNative } from '@/src/components/ui/input';
 import { StatusBadge } from '@/src/components/ui/crm-badges';
 import { KPIOverviewCard } from './KPIOverviewCard';
+import { StateAnalysisSection } from '@/src/components/state/StateAnalysisSection';
+import { DailyWorkReportsPanel } from '@/src/components/reports/DailyWorkReportsPanel';
 
 interface ExecutiveDashboardProps {
   leads: Lead[];
@@ -862,6 +864,19 @@ export function ExecutiveDashboard({
           </Card>
         </>
       )}
+
+      {/* Embedded State-wise Analysis (Executive assigned scope only, Bar/Pie/Table) */}
+      <StateAnalysisSection
+        role="executive"
+        title="My Leads State-wise Analysis"
+        onOpenLead={onOpenLead}
+      />
+
+      {/* Personal Daily Work Summary & Individual PDF Reports */}
+      <DailyWorkReportsPanel
+        mode="employee"
+        title="My Daily Work Summary & PDF Reports"
+      />
     </div>
   );
 }

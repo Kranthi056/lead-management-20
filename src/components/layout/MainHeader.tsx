@@ -379,7 +379,7 @@ export function MainHeader({
           role={role}
           onUserChange={onUserChange}
           onLogout={onLogout}
-          onOpenUserManagement={role === 'super_admin' ? () => onNavigate('users') : undefined}
+          onOpenUserManagement={role === 'super_admin' ? () => onNavigate('team') : undefined}
         />
       </div>
     </header>

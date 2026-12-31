@@ -37,6 +37,8 @@ import { Button } from '@/src/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/ui/card';
 import { FieldLabel, Input, SelectNative } from '@/src/components/ui/input';
 import { KPIOverviewCard } from './KPIOverviewCard';
+import { StateAnalysisSection } from '@/src/components/state/StateAnalysisSection';
+import { DailyWorkReportsPanel } from '@/src/components/reports/DailyWorkReportsPanel';
 
 const ROLE_LABEL: Record<string, string> = {
   super_admin: 'Super Admin',
@@ -184,12 +186,6 @@ export function DirectorDashboard({
             <Button variant="outline" size="sm" onClick={() => onNavigate('employees')}>
               <Users className="w-3.5 h-3.5" />
               Employee Overview
-            </Button>
-          )}
-          {perms?.viewStateAnalysis && (
-            <Button variant="outline" size="sm" onClick={() => onNavigate('state_analysis')}>
-              <MapPin className="w-3.5 h-3.5" />
-              State-wise Analysis
             </Button>
           )}
           {perms?.commAccess && (
@@ -574,18 +570,9 @@ export function DirectorDashboard({
 
           {perms?.viewStateAnalysis && (
             <Card>
-              <CardHeader className="pb-2 flex flex-row items-start justify-between">
-                <div>
-                  <CardTitle className="text-sm">Top Lead States</CardTitle>
-                  <CardDescription className="text-xs">Based on Lead State field.</CardDescription>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('state_analysis')}
-                  className="text-[11px] font-semibold text-[var(--color-brand)] hover:underline cursor-pointer shrink-0"
-                >
-                  Open map
-                </button>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Top Lead States</CardTitle>
+                <CardDescription className="text-xs">Based on Lead State field.</CardDescription>
               </CardHeader>
               <CardContent className="h-[220px]">
                 {data.stateDistribution.length === 0 ? (
@@ -838,6 +825,23 @@ export function DirectorDashboard({
             )}
           </CardContent>
         </Card>
+      )}
+
+      {/* Embedded State-wise Analysis (read-only, permission-controlled, Bar/Pie/Table only) */}
+      {perms?.viewStateAnalysis && (
+        <StateAnalysisSection
+          role="director"
+          title="State-wise Analysis (Read-only)"
+          onOpenLead={onOpenLead}
+        />
+      )}
+
+      {/* Organisation Daily Work & PDF Reports (read-only, respects existing permissions) */}
+      {(perms?.viewDirectorDashboard || perms?.viewAllEmployees) && (
+        <DailyWorkReportsPanel
+          mode="director"
+          title="Organisation Daily Work & PDF Reports (Read-only)"
+        />
       )}
     </div>
   );

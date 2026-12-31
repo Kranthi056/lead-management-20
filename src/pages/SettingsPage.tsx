@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Hash, Lock, Plus, X } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Hash, Lock, Plus, Trash2, X } from 'lucide-react';
 import { STATUS_DEFS, type PageId } from '@/src/lib/config';
-import type { AppSettings } from '@/src/lib/types';
+import type { AppSettings, Product } from '@/src/lib/types';
 import { ROLES, type UserRole } from '@/src/lib/roles';
+import { importsApi } from '@/src/services/importsApi';
 import { Button } from '@/src/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/ui/card';
 import { FieldLabel, Input } from '@/src/components/ui/input';
@@ -15,6 +16,7 @@ interface SettingsPageProps {
   onSaveSettings: (next: AppSettings) => Promise<void>;
   onAssignTokens: () => Promise<number>;
   onColumnsChanged?: () => void;
+  onCategoriesChanged?: () => Promise<void> | void;
   onNavigate: (page: PageId) => void;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
@@ -25,6 +27,7 @@ export function SettingsPage({
   onSaveSettings,
   onAssignTokens,
   onColumnsChanged,
+  onCategoriesChanged,
   onNavigate,
   onNotify,
 }: SettingsPageProps) {
@@ -37,6 +40,26 @@ export function SettingsPage({
   });
   const [prefixDraft, setPrefixDraft] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [categories, setCategories] = React.useState<Product[]>([]);
+  const [loadingCategories, setLoadingCategories] = React.useState(false);
+  const [categoryBusyId, setCategoryBusyId] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<Product | null>(null);
+
+  const loadCategories = React.useCallback(async () => {
+    setLoadingCategories(true);
+    try {
+      const list = await importsApi.getProducts(isAdmin);
+      setCategories(list);
+    } catch {
+      setCategories([]);
+    } finally {
+      setLoadingCategories(false);
+    }
+  }, [isAdmin]);
+
+  React.useEffect(() => {
+    void loadCategories();
+  }, [loadCategories]);
 
   React.useEffect(() => {
     setGap(String(settings.followUpGapDays));
@@ -150,11 +173,73 @@ export function SettingsPage({
     }
   };
 
-  const listBlocks: Array<{ key: 'sources' | 'products' | 'campaigns'; title: string }> = [
+  const handleAddCategory = async () => {
+    const val = drafts.products.trim();
+    if (val.length < 2) {
+      onNotify('Enter a category name (at least 2 characters).', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await importsApi.createProduct({ name: val });
+      setDrafts((d) => ({ ...d, products: '' }));
+      await loadCategories();
+      if (onCategoriesChanged) await onCategoriesChanged();
+      onNotify(`Category "${created.name}" added and synced across Import & Export.`);
+    } catch (e) {
+      onNotify((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleCategory = async (cat: Product) => {
+    const nextActive = !cat.active;
+    setCategoryBusyId(cat.id);
+    try {
+      await importsApi.updateProduct(cat.id, { active: nextActive });
+      await loadCategories();
+      if (onCategoriesChanged) await onCategoriesChanged();
+      onNotify(
+        nextActive
+          ? `Category "${cat.name}" re-enabled.`
+          : `Category "${cat.name}" disabled. Hidden from new selections; historical records preserved.`,
+      );
+    } catch (e) {
+      onNotify((e as Error).message, 'error');
+    } finally {
+      setCategoryBusyId(null);
+    }
+  };
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!deleteTarget) return;
+    setCategoryBusyId(deleteTarget.id);
+    try {
+      const res = await importsApi.deleteProduct(deleteTarget.id);
+      setDeleteTarget(null);
+      await loadCategories();
+      if (onCategoriesChanged) await onCategoriesChanged();
+      const kept = res.preservedCounts.leads + res.preservedCounts.sheets + res.preservedCounts.batches;
+      onNotify(
+        kept > 0
+          ? `Category "${res.name}" deleted. ${res.preservedCounts.leads} lead(s), ${res.preservedCounts.sheets} sheet(s), and ${res.preservedCounts.batches} batch(es) safely preserved.`
+          : `Category "${res.name}" deleted.`,
+      );
+    } catch (e) {
+      onNotify((e as Error).message, 'error');
+    } finally {
+      setCategoryBusyId(null);
+    }
+  };
+
+  const listBlocks: Array<{ key: 'sources' | 'campaigns'; title: string }> = [
     { key: 'sources', title: 'Lead sources' },
-    { key: 'products', title: 'Products / applications' },
     { key: 'campaigns', title: 'Campaigns' },
   ];
+
+  const activeCategories = categories.filter((c) => c.active);
+  const disabledCategories = categories.filter((c) => !c.active);
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -229,7 +314,7 @@ export function SettingsPage({
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {listBlocks.map(({ key, title }) => (
           <Card key={key}>
             <CardHeader>
@@ -275,6 +360,126 @@ export function SettingsPage({
           </Card>
         ))}
       </div>
+
+      {/* Category / Product Management Card (Add, Disable/Enable, Delete with confirmation) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Products / applications (Categories)</CardTitle>
+          <CardDescription>
+            Active categories appear across Import, Export, and Lead drop-downs. Disabling a category hides it from new selections while keeping all historical records intact. Deleting requires confirmation and safely preserves linked leads and sheets.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isAdmin && (
+            <div className="flex gap-2 max-w-md">
+              <Input
+                value={drafts.products}
+                onChange={(e) => setDrafts((d) => ({ ...d, products: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void handleAddCategory();
+                }}
+                placeholder="Add category (e.g. NBA, NAAC)…"
+                disabled={busy}
+              />
+              <Button variant="outline" onClick={() => void handleAddCategory()} disabled={busy}>
+                <Plus className="w-4 h-4" />
+                Add
+              </Button>
+            </div>
+          )}
+
+          {loadingCategories && categories.length === 0 ? (
+            <p className="text-xs text-slate-500">Loading categories…</p>
+          ) : categories.length === 0 ? (
+            <p className="text-xs text-slate-500">No categories configured yet.</p>
+          ) : (
+            <div className="space-y-3">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                      <th className="text-left px-3 py-2 font-semibold">Category / Product</th>
+                      <th className="text-left px-3 py-2 font-semibold">Code</th>
+                      <th className="text-left px-3 py-2 font-semibold">Status</th>
+                      <th className="text-left px-3 py-2 font-semibold">Linked Records</th>
+                      {isAdmin && <th className="text-right px-3 py-2 font-semibold">Actions</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {[...activeCategories, ...disabledCategories].map((cat) => {
+                      const rowBusy = categoryBusyId === cat.id;
+                      return (
+                        <tr key={cat.id} className={cat.active ? 'bg-white' : 'bg-slate-50/70'}>
+                          <td className="px-3 py-2 font-medium text-slate-900">
+                            <span className={cat.active ? '' : 'text-slate-500'}>{cat.name}</span>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-slate-500">{cat.productCode}</td>
+                          <td className="px-3 py-2">
+                            {cat.active ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-medium">
+                                Active
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-medium">
+                                Disabled
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 text-slate-600 tabular-nums">
+                            {cat.leadCount} lead(s) · {cat.sheetCount} sheet(s)
+                            {(cat.batchCount ?? 0) > 0 ? ` · ${cat.batchCount} batch(es)` : ''}
+                          </td>
+                          {isAdmin && (
+                            <td className="px-3 py-2 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={rowBusy}
+                                  onClick={() => void handleToggleCategory(cat)}
+                                >
+                                  {cat.active ? (
+                                    <>
+                                      <Ban className="w-3.5 h-3.5" />
+                                      Disable
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle2 className="w-3.5 h-3.5" />
+                                      Enable
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={rowBusy}
+                                  onClick={() => setDeleteTarget(cat)}
+                                  className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Delete
+                                </Button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {disabledCategories.length > 0 && (
+                <p className="text-[11px] text-slate-500">
+                  {disabledCategories.length} disabled categor{disabledCategories.length === 1 ? 'y is' : 'ies are'} hidden from new Import and Lead drop-downs. Historical leads remain accessible and exportable.
+                </p>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -351,6 +556,65 @@ export function SettingsPage({
           </div>
         </CardContent>
       </Card>
+
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-cat-title"
+        >
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-red-50 border border-red-200 p-2 text-red-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 id="delete-cat-title" className="text-base font-semibold text-slate-900">
+                  Delete category &ldquo;{deleteTarget.name}&rdquo;?
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Code: <span className="font-mono font-medium">{deleteTarget.productCode}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700 space-y-1.5">
+              <div>
+                Associated records found:{' '}
+                <b>{deleteTarget.leadCount} lead(s)</b>,{' '}
+                <b>{deleteTarget.sheetCount} sheet(s)</b>
+                {(deleteTarget.batchCount ?? 0) > 0 ? (
+                  <>, <b>{deleteTarget.batchCount} upload batch(es)</b></>
+                ) : null}
+                .
+              </div>
+              <p className="text-slate-600">
+                No lead records, sheets, or import history will be deleted. Their links to this category entry will be safely detached, and existing lead category text will remain preserved for reporting and export.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+                disabled={categoryBusyId === deleteTarget.id}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleConfirmDeleteCategory()}
+                disabled={categoryBusyId === deleteTarget.id}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {categoryBusyId === deleteTarget.id ? 'Deleting…' : 'Confirm Delete'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

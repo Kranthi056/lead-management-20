@@ -24,6 +24,7 @@ import { DashboardLayout } from './DashboardLayout';
 import { KPIOverviewCard } from './KPIOverviewCard';
 import { SeoVsOtherChart, WeeklyTrendAreaChart } from './DashboardCharts';
 import { AllocatedWorkPanel } from './AllocatedWorkPanel';
+import { StateAnalysisSection } from '@/src/components/state/StateAnalysisSection';
 
 interface SEOManagerDashboardProps {
   leads: Lead[];
@@ -33,6 +34,7 @@ interface SEOManagerDashboardProps {
   onFiltersChange: (patch: Partial<DateFilters>) => void;
   onGoLeads: (patch: Partial<LeadFilters>) => void;
   onNavigate: (page: PageId) => void;
+  onOpenLead?: (id: string) => void;
   onOpenPeriodicReport: (days: number) => void;
   seenTick: number;
 }
@@ -45,6 +47,7 @@ export function SEOManagerDashboard({
   onFiltersChange,
   onGoLeads,
   onNavigate,
+  onOpenLead,
   onOpenPeriodicReport,
   seenTick,
 }: SEOManagerDashboardProps) {
@@ -441,6 +444,13 @@ export function SEOManagerDashboard({
       <AllocatedWorkPanel
         title="My Allocated SEO Sheets & Records"
         description="Uploaded sheets and central records allocated specifically to your SEO Manager account."
+      />
+
+      {/* Embedded SEO State-wise Analysis (real SEO-tagged CRM leads only, Bar/Pie/Table) */}
+      <StateAnalysisSection
+        role="seo_manager"
+        title="SEO State-wise Analysis"
+        onOpenLead={onOpenLead}
       />
     </DashboardLayout>
   );

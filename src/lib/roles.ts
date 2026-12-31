@@ -62,9 +62,7 @@ export const ROLES: Record<UserRole, RoleDefinition> = {
       'import',
       'team',
       'employees',
-      'users',
       'perf',
-      'state_analysis',
       'communication',
       'notifications',
       'reports',
@@ -106,7 +104,6 @@ export const ROLES: Record<UserRole, RoleDefinition> = {
       'team',
       'employees',
       'perf',
-      'state_analysis',
       'communication',
       'notifications',
       'reports',
@@ -148,7 +145,6 @@ export const ROLES: Record<UserRole, RoleDefinition> = {
       'import',
       'team',
       'perf',
-      'state_analysis',
       'communication',
       'notifications',
       'reports',
@@ -186,7 +182,6 @@ export const ROLES: Record<UserRole, RoleDefinition> = {
       'funnel',
       'import',
       'perf',
-      'state_analysis',
       'communication',
       'notifications',
       'reports',
@@ -224,7 +219,6 @@ export const ROLES: Record<UserRole, RoleDefinition> = {
       'activity',
       'funnel',
       'perf',
-      'state_analysis',
       'communication',
       'notifications',
       'reports',
@@ -282,9 +276,7 @@ export interface SidebarGroupDef {
       | 'import'
       | 'team'
       | 'employees'
-      | 'users'
       | 'performance'
-      | 'state_analysis'
       | 'communication'
       | 'notifications'
       | 'reports'
@@ -318,7 +310,6 @@ export const DIRECTOR_SIDEBAR_GROUPS: SidebarGroupDef[] = [
       { id: 'dashboard', label: 'Dashboard', icon: 'overview' },
       { id: 'employees', label: 'Employee Overview', icon: 'employees' },
       { id: 'perf', label: 'Performance', icon: 'performance' },
-      { id: 'state_analysis', label: 'State-wise Analysis', icon: 'state_analysis' },
     ],
   },
   {
@@ -413,7 +404,6 @@ export const MARKETING_MANAGER_SIDEBAR_GROUPS: SidebarGroupDef[] = [
     heading: 'Insights & System',
     items: [
       { id: 'perf', label: 'Marketing Performance', icon: 'performance' },
-      { id: 'state_analysis', label: 'State-wise Analysis', icon: 'state_analysis' },
       { id: 'communication', label: 'Communication', icon: 'communication' },
       { id: 'notifications', label: 'Notifications', icon: 'notifications' },
       { id: 'reports', label: 'Reports', icon: 'reports' },
@@ -451,7 +441,6 @@ export const EXECUTIVE_SIDEBAR_GROUPS: SidebarGroupDef[] = [
     heading: 'Insights & Help',
     items: [
       { id: 'perf', label: 'My Performance', icon: 'performance' },
-      { id: 'state_analysis', label: 'State-wise Analysis', icon: 'state_analysis' },
       { id: 'communication', label: 'Communication', icon: 'communication' },
       { id: 'notifications', label: 'Notifications', icon: 'notifications' },
       { id: 'reports', label: 'My Reports', icon: 'reports' },
@@ -515,7 +504,6 @@ export const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     items: [
       { id: 'import', label: 'Import / Export', icon: 'import' },
       { id: 'team', label: 'Team', icon: 'team' },
-      { id: 'users', label: 'User Management', icon: 'users' },
     ],
   },
   {
@@ -524,7 +512,6 @@ export const SIDEBAR_GROUPS: SidebarGroupDef[] = [
     items: [
       { id: 'employees', label: 'Employee Overview', icon: 'employees' },
       { id: 'perf', label: 'Performance', icon: 'performance' },
-      { id: 'state_analysis', label: 'State-wise Analysis', icon: 'state_analysis' },
       { id: 'communication', label: 'Communication', icon: 'communication' },
       { id: 'notifications', label: 'Notifications', icon: 'notifications' },
       { id: 'reports', label: 'Reports', icon: 'reports' },
@@ -554,9 +541,7 @@ export const PAGE_META: Record<PageId, { title: string; breadcrumb: string }> = 
   import: { title: 'Import / Export', breadcrumb: 'Operations / Import & Export' },
   team: { title: 'Team', breadcrumb: 'Operations / Team' },
   employees: { title: 'Employee Overview', breadcrumb: 'Monitoring / Employee Overview' },
-  users: { title: 'User Management', breadcrumb: 'Administration / User Management' },
   perf: { title: 'Performance', breadcrumb: 'Insights / Performance' },
-  state_analysis: { title: 'State-wise Analysis', breadcrumb: 'Insights / State-wise Analysis' },
   communication: { title: 'Communication', breadcrumb: 'Workspace / Communication' },
   notifications: { title: 'Notifications', breadcrumb: 'Workspace / Notifications' },
   reports: { title: 'Reports', breadcrumb: 'Insights / Reports' },

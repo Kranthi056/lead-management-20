@@ -69,6 +69,7 @@ export function ImportExportPage({
   const [importing, setImporting] = React.useState(false);
   const [resultMsg, setResultMsg] = React.useState('');
   const [exportMsg, setExportMsg] = React.useState('');
+  const [exportCategory, setExportCategory] = React.useState('__all');
 
   React.useEffect(() => {
     if (fileInputTriggerRef) {
@@ -170,9 +171,48 @@ export function ImportExportPage({
     }
   };
 
+  const exportCategoryOptions = React.useMemo(() => {
+    const activeSet = new Map<string, string>();
+    for (const p of products) {
+      if (p.active && p.name.trim()) {
+        activeSet.set(p.name.trim().toLowerCase(), p.name.trim());
+      }
+    }
+    for (const name of settings.products || []) {
+      const trimmed = String(name || '').trim();
+      if (trimmed && !activeSet.has(trimmed.toLowerCase())) {
+        activeSet.set(trimmed.toLowerCase(), trimmed);
+      }
+    }
+    const historicalSet = new Map<string, string>();
+    let hasUncategorized = false;
+    for (const l of leads) {
+      const prod = String(l.product || '').trim();
+      if (!prod) {
+        hasUncategorized = true;
+      } else if (!activeSet.has(prod.toLowerCase()) && !historicalSet.has(prod.toLowerCase())) {
+        historicalSet.set(prod.toLowerCase(), prod);
+      }
+    }
+    return {
+      active: Array.from(activeSet.values()).sort((a, b) => a.localeCompare(b)),
+      historical: Array.from(historicalSet.values()).sort((a, b) => a.localeCompare(b)),
+      hasUncategorized,
+    };
+  }, [products, settings.products, leads]);
+
+  const leadsToExport = React.useMemo(() => {
+    if (exportCategory === '__all') return leads;
+    if (exportCategory === '__none') {
+      return leads.filter((l) => !String(l.product || '').trim());
+    }
+    const target = exportCategory.trim().toLowerCase();
+    return leads.filter((l) => String(l.product || '').trim().toLowerCase() === target);
+  }, [leads, exportCategory]);
+
   const doExport = async (fmt: 'xlsx' | 'csv' | 'copy') => {
     try {
-      const msg = await exportLeads(leads, fmt, settings.followUpGapDays);
+      const msg = await exportLeads(leadsToExport, fmt, settings.followUpGapDays);
       setExportMsg(msg);
       onNotify(msg);
     } catch (err) {
@@ -199,20 +239,54 @@ export function ImportExportPage({
           <CardHeader>
             <CardTitle>Export leads</CardTitle>
             <CardDescription>
-              Downloads every lead with all fields and the full call history. To export a filtered subset, use “Export this list” on the All leads tab.
+              Downloads all leads (or a selected category) with all fields and the full call history. To export a filtered subset, use “Export this list” on the All leads tab.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <FieldLabel className="min-w-[220px] max-w-xs">
+                <span>Category / Product</span>
+                <SelectNative
+                  value={exportCategory}
+                  onChange={(e) => {
+                    setExportCategory(e.target.value);
+                    setExportMsg('');
+                  }}
+                >
+                  <option value="__all">All categories ({leads.length})</option>
+                  {exportCategoryOptions.active.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                  {exportCategoryOptions.historical.length > 0 && (
+                    <optgroup label="Historical (disabled / removed)">
+                      {exportCategoryOptions.historical.map((cat) => (
+                        <option key={`hist-${cat}`} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {exportCategoryOptions.hasUncategorized && (
+                    <option value="__none">No category / General</option>
+                  )}
+                </SelectNative>
+              </FieldLabel>
+              <span className="text-xs text-slate-500 pb-2">
+                {leadsToExport.length} lead(s) selected for export
+              </span>
+            </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => doExport('xlsx')}>
+              <Button onClick={() => doExport('xlsx')} disabled={leadsToExport.length === 0}>
                 <FileSpreadsheet className="w-4 h-4" />
                 Download Excel (.xlsx)
               </Button>
-              <Button variant="outline" onClick={() => doExport('csv')}>
+              <Button variant="outline" onClick={() => doExport('csv')} disabled={leadsToExport.length === 0}>
                 <Download className="w-4 h-4" />
                 Download CSV
               </Button>
-              <Button variant="outline" onClick={() => doExport('copy')}>
+              <Button variant="outline" onClick={() => doExport('copy')} disabled={leadsToExport.length === 0}>
                 <Copy className="w-4 h-4" />
                 Copy to clipboard
               </Button>
@@ -280,20 +354,54 @@ export function ImportExportPage({
           <CardHeader>
             <CardTitle>Export leads</CardTitle>
             <CardDescription>
-              Downloads every lead with all fields and the full call history. To export a filtered subset, use “Export this list” on the All leads tab.
+              Downloads all leads (or a selected category) with all fields and the full call history. To export a filtered subset, use “Export this list” on the All leads tab.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <FieldLabel className="min-w-[220px] max-w-xs">
+                <span>Category / Product</span>
+                <SelectNative
+                  value={exportCategory}
+                  onChange={(e) => {
+                    setExportCategory(e.target.value);
+                    setExportMsg('');
+                  }}
+                >
+                  <option value="__all">All categories ({leads.length})</option>
+                  {exportCategoryOptions.active.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                  {exportCategoryOptions.historical.length > 0 && (
+                    <optgroup label="Historical (disabled / removed)">
+                      {exportCategoryOptions.historical.map((cat) => (
+                        <option key={`hist-${cat}`} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {exportCategoryOptions.hasUncategorized && (
+                    <option value="__none">No category / General</option>
+                  )}
+                </SelectNative>
+              </FieldLabel>
+              <span className="text-xs text-slate-500 pb-2">
+                {leadsToExport.length} lead(s) selected for export
+              </span>
+            </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => doExport('xlsx')}>
+              <Button onClick={() => doExport('xlsx')} disabled={leadsToExport.length === 0}>
                 <FileSpreadsheet className="w-4 h-4" />
                 Download Excel (.xlsx)
               </Button>
-              <Button variant="outline" onClick={() => doExport('csv')}>
+              <Button variant="outline" onClick={() => doExport('csv')} disabled={leadsToExport.length === 0}>
                 <Download className="w-4 h-4" />
                 Download CSV
               </Button>
-              <Button variant="outline" onClick={() => doExport('copy')}>
+              <Button variant="outline" onClick={() => doExport('copy')} disabled={leadsToExport.length === 0}>
                 <Copy className="w-4 h-4" />
                 Copy to clipboard
               </Button>

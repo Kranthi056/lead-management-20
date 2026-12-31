@@ -561,10 +561,13 @@ export function CommunicationPage({
               <div className="flex-1 overflow-y-auto p-5 space-y-3 max-h-[380px]">
                 {detail.messages.map((m) => (
                   <div key={m.id} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-semibold text-slate-900">{m.senderName}</span>
                         <span className="text-[10px] text-slate-400">({ROLE_LABEL[m.senderRole] || m.senderRole})</span>
+                        {m.messageCode && (
+                          <span className="font-mono text-[10px] text-slate-400">{m.messageCode}</span>
+                        )}
                       </div>
                       <span className="text-[10px] text-slate-400 tabular-nums">{fmtDateTime(m.sentAt)}</span>
                     </div>

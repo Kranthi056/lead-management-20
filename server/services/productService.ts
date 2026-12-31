@@ -10,6 +10,7 @@ export interface ProductDTO {
   active: boolean;
   sheetCount: number;
   leadCount: number;
+  batchCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,7 +30,7 @@ function toProductDTO(row: {
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
-  _count?: { sheets: number; leads: number };
+  _count?: { sheets: number; leads: number; batches?: number };
 }): ProductDTO {
   return {
     id: row.id,
@@ -39,6 +40,7 @@ function toProductDTO(row: {
     active: row.active,
     sheetCount: row._count?.sheets ?? 0,
     leadCount: row._count?.leads ?? 0,
+    batchCount: row._count?.batches ?? 0,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -83,18 +85,22 @@ export const productService = {
       }
     }
 
-    // Also include distinct product names already present on Lead rows
-    const leadProducts = await prisma.lead.findMany({
-      distinct: ['product'],
-      select: { product: true },
-    });
-    for (const lp of leadProducts) {
-      const n = String(lp.product || '').trim();
-      if (n) names.push(n);
+    const existing = await prisma.product.findMany({ select: { id: true, nameKey: true } });
+
+    // Only auto-import distinct product names from Lead rows on initial bootstrap (empty Product table)
+    // so deleted categories are not resurrected on server restart.
+    if (existing.length === 0) {
+      const leadProducts = await prisma.lead.findMany({
+        distinct: ['product'],
+        select: { product: true },
+      });
+      for (const lp of leadProducts) {
+        const n = String(lp.product || '').trim();
+        if (n) names.push(n);
+      }
     }
 
     const seenKeys = new Set<string>();
-    const existing = await prisma.product.findMany({ select: { id: true, nameKey: true } });
     for (const e of existing) seenKeys.add(e.nameKey);
 
     for (const rawName of names) {
@@ -173,7 +179,7 @@ export const productService = {
       orderBy: [{ active: 'desc' }, { name: 'asc' }],
       include: {
         _count: {
-          select: { sheets: true, leads: true },
+          select: { sheets: true, leads: true, batches: true },
         },
       },
     });
@@ -273,7 +279,7 @@ export const productService = {
     const updated = await prisma.product.update({
       where: { id },
       data: patch,
-      include: { _count: { select: { sheets: true, leads: true } } },
+      include: { _count: { select: { sheets: true, leads: true, batches: true } } },
     });
     await syncProductsBackToSettings();
     await auditService.log({
@@ -287,5 +293,71 @@ export const productService = {
       ipAddress,
     });
     return toProductDTO(updated);
+  },
+
+  async delete(
+    id: string,
+    actor: PublicUserDTO,
+    ipAddress = '',
+  ): Promise<{
+    deleted: boolean;
+    id: string;
+    name: string;
+    preservedCounts: { leads: number; sheets: number; batches: number; templates: number };
+  }> {
+    const existing = await prisma.product.findUnique({
+      where: { id },
+      include: {
+        _count: {
+          select: { leads: true, sheets: true, batches: true, templates: true },
+        },
+      },
+    });
+    if (!existing) {
+      throw Object.assign(new Error('Category / product not found.'), { status: 404 });
+    }
+
+    const preservedCounts = {
+      leads: existing._count.leads,
+      sheets: existing._count.sheets,
+      batches: existing._count.batches,
+      templates: existing._count.templates,
+    };
+
+    // Safely detach foreign keys while preserving all historical Lead records (including Lead.product text),
+    // Sheets, ImportBatches, and SheetTemplates intact.
+    await prisma.$transaction(async (tx) => {
+      if (preservedCounts.leads > 0) {
+        await tx.lead.updateMany({ where: { productId: id }, data: { productId: null } });
+      }
+      if (preservedCounts.sheets > 0) {
+        await tx.sheet.updateMany({ where: { productId: id }, data: { productId: null } });
+      }
+      if (preservedCounts.batches > 0) {
+        await tx.importBatch.updateMany({ where: { productId: id }, data: { productId: null } });
+      }
+      if (preservedCounts.templates > 0) {
+        await tx.sheetTemplate.updateMany({ where: { productId: id }, data: { productId: null } });
+      }
+      await tx.product.delete({ where: { id } });
+    });
+
+    await syncProductsBackToSettings();
+    await auditService.log({
+      event: 'product_deleted',
+      module: 'products',
+      recordId: id,
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      previousValue: {
+        productCode: existing.productCode,
+        name: existing.name,
+        active: existing.active,
+        preservedCounts,
+      },
+      ipAddress,
+    });
+
+    return { deleted: true, id, name: existing.name, preservedCounts };
   },
 };

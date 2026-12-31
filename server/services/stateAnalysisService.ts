@@ -64,8 +64,22 @@ export function normalizeIndianState(raw?: string | null): string {
 }
 
 function isSeoSource(source: string, campaign: string): boolean {
+  const src = String(source || '').toLowerCase();
   const hay = `${source} ${campaign}`.toLowerCase();
+  if (src.includes('google ads') || src.includes('facebook') || src.includes('instagram') || hay.includes('paid ads') || hay.includes('ppc')) {
+    return false;
+  }
   return SEO_SOURCE_KEYWORDS.some((kw) => hay.includes(kw));
+}
+
+function getIsoWeekKey(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  if (isNaN(d.getTime())) return '';
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
 export interface StateAnalysisFilters {
@@ -298,6 +312,7 @@ export const stateAnalysisService = {
     }
 
     const dailyMap = new Map<string, number>();
+    const weeklyMap = new Map<string, number>();
     const monthlyMap = new Map<string, number>();
     const productMap = new Map<string, number>();
     const campaignMap = new Map<string, number>();
@@ -330,6 +345,8 @@ export const stateAnalysisService = {
 
       if (l.refDate) {
         dailyMap.set(l.refDate, (dailyMap.get(l.refDate) || 0) + 1);
+        const wk = getIsoWeekKey(l.refDate);
+        if (wk) weeklyMap.set(wk, (weeklyMap.get(wk) || 0) + 1);
         const ym = l.refDate.slice(0, 7);
         monthlyMap.set(ym, (monthlyMap.get(ym) || 0) + 1);
       }
@@ -428,6 +445,7 @@ export const stateAnalysisService = {
       },
       trends: {
         daily: [...dailyMap.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-30).map(([date, count]) => ({ date, count })),
+        weekly: [...weeklyMap.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-16).map(([week, count]) => ({ week, count })),
         monthly: [...monthlyMap.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([month, count]) => ({ month, count })),
       },
       sampleCrossStateMismatch: enriched

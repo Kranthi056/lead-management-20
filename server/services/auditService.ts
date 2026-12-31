@@ -18,7 +18,8 @@ export type AuditModule =
   | 'followups'
   | 'activities'
   | 'permissions'
-  | 'communication';
+  | 'communication'
+  | 'daily_reports';
 
 export type AuditEvent =
   // Auth & User Management (Phase 1A/1C)
@@ -74,6 +75,7 @@ export type AuditEvent =
   // Phase 2B, 2C & 2D
   | 'product_created'
   | 'product_updated'
+  | 'product_deleted'
   | 'import_preview_generated'
   | 'import_processing_failed'
   | 'import_mapping_updated'
@@ -125,7 +127,15 @@ export type AuditEvent =
   | 'message_reply'
   | 'message_read'
   | 'message_acknowledged'
-  | 'ack_reminder_sent';
+  | 'ack_reminder_sent'
+  // Phase 5E–5G: Automatic Daily Work Collection & PDF Reporting
+  | 'daily_collection_started'
+  | 'daily_collection_completed'
+  | 'daily_collection_failed'
+  | 'daily_pdf_generated'
+  | 'daily_pdf_failed'
+  | 'daily_report_retry'
+  | 'daily_report_downloaded';
 
 const REDACTED_KEYS = ['password', 'passwordhash', 'token', 'tokenhash', 'secret', 'cookie', 'authorization'];
 
@@ -162,6 +172,7 @@ function inferModule(event: AuditEvent): AuditModule {
   if (event.startsWith('column_')) return 'settings';
   if (event.includes('permission_updated')) return 'permissions';
   if (event.startsWith('message_') || event === 'ack_reminder_sent') return 'communication';
+  if (event.startsWith('daily_')) return 'daily_reports';
   if (event.startsWith('user_') || event.startsWith('invitation_')) return 'users';
   return 'auth';
 }

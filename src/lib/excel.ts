@@ -14,7 +14,7 @@ export const IMPORT_KEYWORDS: Record<string, string[]> = {
   state: ['state', 'region', 'province'],
   source: ['lead source', 'source', 'channel'],
   campaign: ['campaign', 'ad name', 'ad_name', 'form name', 'form_name', 'adset'],
-  product: ['product', 'program', 'programme', 'course', 'application', 'interested in', 'service'],
+  product: ['product category', 'product', 'category', 'program', 'programme', 'course', 'application', 'interested in', 'service'],
   owner: ['owner', 'assigned', 'executive'],
   status: ['status', 'stage'],
   enquiryDate: ['created_time', 'enquiry date', 'date', 'created', 'timestamp', 'time'],
@@ -24,6 +24,7 @@ export const IMPORT_KEYWORDS: Record<string, string[]> = {
 export function guessColumn(header: unknown): string | null {
   const h = String(header ?? '').toLowerCase().trim();
   if (!h) return null;
+  if (/(institut|college|organi|company|universit|school)/.test(h) && /\b(state|district|city|address|location|pin|zip|email|phone|contact)\b/.test(h)) return null;
   if (/(institut|college|organi|company|universit)/.test(h) && /name/.test(h)) return 'institute';
   if (/(work|official)/.test(h) && /mail/.test(h)) return 'workEmail';
   if (/campaign/.test(h)) return 'campaign';

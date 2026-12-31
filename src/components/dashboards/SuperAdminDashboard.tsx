@@ -39,6 +39,8 @@ import {
   StatusDonutChart,
   WeeklyTrendAreaChart,
 } from './DashboardCharts';
+import { StateAnalysisSection } from '@/src/components/state/StateAnalysisSection';
+import { DailyWorkReportsPanel } from '@/src/components/reports/DailyWorkReportsPanel';
 
 interface SuperAdminDashboardProps {
   leads: Lead[];
@@ -51,6 +53,7 @@ interface SuperAdminDashboardProps {
   onNavigate: (page: PageId) => void;
   onAddMember: () => void;
   onOpenNewLead: () => void;
+  onOpenLead?: (id: string) => void;
   onOpenPeriodicReport: (days: number) => void;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
   seenTick: number;
@@ -67,6 +70,7 @@ export function SuperAdminDashboard({
   onNavigate,
   onAddMember,
   onOpenNewLead,
+  onOpenLead,
   onOpenPeriodicReport,
   onNotify,
   seenTick,
@@ -114,9 +118,9 @@ export function SuperAdminDashboard({
       seenTick={seenTick}
       headerActions={
         <>
-          <Button variant="outline" size="sm" onClick={() => onNavigate('users')}>
+          <Button variant="outline" size="sm" onClick={() => onNavigate('team')}>
             <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-brand)]" />
-            User Management
+            Account Control
           </Button>
           <Button variant="outline" size="sm" onClick={onAddMember}>
             <UserPlus className="w-3.5 h-3.5" />
@@ -348,17 +352,17 @@ export function SuperAdminDashboard({
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-2.5">
-            <Button variant="outline" className="justify-start h-10 col-span-2 border-blue-200 bg-blue-50/40 hover:bg-blue-50" onClick={() => onNavigate('users')}>
+            <Button variant="outline" className="justify-start h-10 col-span-2 border-blue-200 bg-blue-50/40 hover:bg-blue-50" onClick={() => onNavigate('team')}>
               <ShieldCheck className="w-4 h-4 text-[var(--color-brand)]" />
-              User Management &amp; Invites
+              Account Control &amp; Invites
             </Button>
             <Button variant="outline" className="justify-start h-10" onClick={onAddMember}>
               <UserPlus className="w-4 h-4 text-[var(--color-brand)]" />
               Add executive
             </Button>
-            <Button variant="outline" className="justify-start h-10" onClick={() => onNavigate('team')}>
+            <Button variant="outline" className="justify-start h-10" onClick={() => onNavigate('employees')}>
               <Users className="w-4 h-4 text-slate-600" />
-              Manage team
+              Employee overview
             </Button>
             <Button variant="outline" className="justify-start h-10" onClick={() => onNavigate('import')}>
               <Upload className="w-4 h-4 text-teal-600" />
@@ -391,6 +395,19 @@ export function SuperAdminDashboard({
         <WeeklyTrendAreaChart leads={filtered} onGoLeads={onGoLeads} />
         <DataQualityGrid leads={filtered} onGoLeads={onGoLeads} />
       </div>
+
+      {/* Embedded Organisation-wide State-wise Analysis (Bar, Pie & Table — no map) */}
+      <StateAnalysisSection
+        role="super_admin"
+        title="Organisation State-wise Analysis"
+        onOpenLead={onOpenLead}
+      />
+
+      {/* Automated Daily Work Collection, PDF Reports & Centralised Storage */}
+      <DailyWorkReportsPanel
+        mode="admin"
+        title="Automated Daily Work Collection & PDF Reports"
+      />
     </DashboardLayout>
   );
 }

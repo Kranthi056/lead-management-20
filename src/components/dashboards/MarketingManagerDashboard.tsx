@@ -43,6 +43,7 @@ import { getLifecycleStatusMeta } from '@/src/lib/sheetRules';
 import { Button } from '@/src/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/src/components/ui/card';
 import { Input, SelectNative } from '@/src/components/ui/input';
+import { StateAnalysisSection } from '@/src/components/state/StateAnalysisSection';
 
 interface MarketingManagerDashboardProps {
   leads: Lead[];
@@ -912,6 +913,13 @@ export function MarketingManagerDashboard({
           </div>
         </>
       ) : null}
+
+      {/* Embedded State-wise Analysis (Bar, Pie & Table — no map) */}
+      <StateAnalysisSection
+        role="marketing_manager"
+        title="State-wise Analysis (Marketing & Campaigns)"
+        onOpenLead={onOpenLead}
+      />
     </div>
   );
 }

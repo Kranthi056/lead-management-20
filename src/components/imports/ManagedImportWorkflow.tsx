@@ -281,10 +281,6 @@ export function ManagedImportWorkflow({
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploadError('');
-    if (!productId) {
-      setUploadError('Please select a Product before uploading.');
-      return;
-    }
     if (sheetName.trim().length < 2) {
       setUploadError('Please enter a Sheet Name (at least 2 characters).');
       return;
@@ -299,7 +295,7 @@ export function ManagedImportWorkflow({
       const base64Content = await readFileAsBase64(selectedFile);
       const chosenTpl = approvedTemplates.find((t) => t.id === templateId);
       const batch = await importsApi.uploadBatch({
-        productId,
+        ...(productId ? { productId } : {}),
         sheetName: sheetName.trim(),
         description: description.trim(),
         ...(chosenTpl?.activeVersion
@@ -655,7 +651,7 @@ export function ManagedImportWorkflow({
         <CardHeader>
           <CardTitle>Upload &amp; Process Sheet</CardTitle>
           <CardDescription>
-            Select a product, name this sheet, and upload an Excel or CSV file. Uploaded files are preserved safely and processed for review before any central lead records are created.
+            Optionally select a category / product (or leave blank to upload as a normal file), name this sheet, and upload an Excel or CSV file. Uploaded files are preserved safely and processed for review before any central lead records are created.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -663,7 +659,7 @@ export function ManagedImportWorkflow({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <FieldLabel>
-                  <span>Product <span className="text-red-500">*</span></span>
+                  <span>Category / Product <span className="text-slate-400 font-normal">(optional)</span></span>
                   <div className="flex gap-2">
                     <SelectNative
                       value={productId}
@@ -671,9 +667,8 @@ export function ManagedImportWorkflow({
                         setProductId(e.target.value);
                         setUploadError('');
                       }}
-                      required
                     >
-                      <option value="">Select product…</option>
+                      <option value="">No category (normal file upload)</option>
                       {activeProducts.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} ({p.productCode})
@@ -840,7 +835,7 @@ export function ManagedImportWorkflow({
             </div>
           ) : batches.length === 0 ? (
             <div className="px-5 py-6 text-sm text-slate-500">
-              No managed upload batches yet. Select a product, enter a sheet name, and upload a file above.
+              No managed upload batches yet. Enter a sheet name, optionally choose a category, and upload a file above.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -848,7 +843,7 @@ export function ManagedImportWorkflow({
                 <thead>
                   <tr className="bg-slate-50 border-y border-slate-200 text-slate-500">
                     <th className="text-left px-4 py-2.5 font-semibold">Sheet</th>
-                    <th className="text-left px-4 py-2.5 font-semibold">Product</th>
+                    <th className="text-left px-4 py-2.5 font-semibold">Category / Product</th>
                     <th className="text-left px-4 py-2.5 font-semibold">Original File</th>
                     <th className="text-left px-4 py-2.5 font-semibold">Rows</th>
                     <th className="text-left px-4 py-2.5 font-semibold">Status</th>
@@ -874,7 +869,9 @@ export function ManagedImportWorkflow({
                             {b.sheetCode} · {b.batchCode}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-slate-700">{b.productName}</td>
+                        <td className="px-4 py-2.5 text-slate-700">
+                          {b.productName || <span className="text-slate-400">General (no category)</span>}
+                        </td>
                         <td className="px-4 py-2.5 text-slate-600 max-w-[180px] truncate" title={b.originalFilename}>
                           {b.originalFilename}
                         </td>
@@ -954,7 +951,7 @@ export function ManagedImportWorkflow({
                   </span>
                 </div>
                 <CardDescription>
-                  Product: <b className="text-slate-800">{activeBatch.productName}</b>
+                  Category / Product: <b className="text-slate-800">{activeBatch.productName || 'General (no category)'}</b>
                   {activeBatch.templateName && (
                     <>
                       {' '}· Template:{' '}
@@ -1786,7 +1783,7 @@ export function ManagedImportWorkflow({
                           <div className="rounded-lg border-2 border-[var(--color-brand)] bg-indigo-50/40 p-3 text-xs space-y-2">
                             <div className="font-bold text-slate-900">Confirm Allocation Before Saving</div>
                             <div className="text-slate-700">
-                              Sheet: <b>{activeBatch.sheetName}</b> · Product: <b>{activeBatch.productName}</b> · Total: <b>{allocationPreview.totalAssigned}</b> ({allocationPreview.newAssignments} new, {allocationPreview.alreadyAssignedCount} reassigned)
+                              Sheet: <b>{activeBatch.sheetName}</b> · Category / Product: <b>{activeBatch.productName || 'General (no category)'}</b> · Total: <b>{allocationPreview.totalAssigned}</b> ({allocationPreview.newAssignments} new, {allocationPreview.alreadyAssignedCount} reassigned)
                             </div>
                             <div className="text-slate-600">
                               Targets: {allocationPreview.breakdown.map((b) => `${b.name} (${b.role}: ${b.count})`).join(', ')}

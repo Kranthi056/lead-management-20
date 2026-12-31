@@ -42,14 +42,12 @@ import { ManualSheetsPage } from '@/src/pages/ManualSheetsPage';
 import { SchedulePage } from '@/src/pages/SchedulePage';
 import { ActivitiesPage } from '@/src/pages/ActivitiesPage';
 import { TemplatesPage } from '@/src/pages/TemplatesPage';
-import { UserManagementPage } from '@/src/pages/UserManagementPage';
 import { PerformancePage } from '@/src/pages/PerformancePage';
 import { ReportsPage } from '@/src/pages/ReportsPage';
 import { ImportExportPage } from '@/src/pages/ImportExportPage';
 import { SettingsPage } from '@/src/pages/SettingsPage';
 import { HelpPage } from '@/src/pages/HelpPage';
 import { EmployeeOverviewPage } from '@/src/pages/EmployeeOverviewPage';
-import { StateAnalysisPage } from '@/src/pages/StateAnalysisPage';
 import { CommunicationPage } from '@/src/pages/CommunicationPage';
 import { NotificationsPage } from '@/src/pages/NotificationsPage';
 import { SetupPage } from '@/src/pages/auth/SetupPage';
@@ -101,6 +99,8 @@ function parseLocation() {
 
 function readPageFromHash(): PageId {
   const hash = (window.location.hash || '#dashboard').replace(/^#/, '');
+  if (hash === 'users') return 'team';
+  if (hash === 'state_analysis') return 'dashboard';
   return NAV_TABS.some((t) => t.id === hash) ? (hash as PageId) : 'dashboard';
 }
 
@@ -667,6 +667,18 @@ export default function App() {
     if (refreshedProducts) setProducts(refreshedProducts);
   };
 
+  const handleRefreshCategories = React.useCallback(async () => {
+    const [nextSettings, nextProducts] = await Promise.all([
+      api.getSettings().catch(() => null),
+      importsApi.getProducts().catch(() => null),
+    ]);
+    if (nextSettings) {
+      setBusinessTimezone(nextSettings.timezone);
+      setSettings(nextSettings);
+    }
+    if (nextProducts) setProducts(nextProducts);
+  }, []);
+
   const handleAssignTokens = async () => {
     const res = await api.assignTokens();
     const nextLeads = await api.getLeads();
@@ -803,6 +815,7 @@ export default function App() {
             onNavigate={navigate}
             onAddMember={openAddMember}
             onOpenNewLead={openNewLead}
+            onOpenLead={openLead}
             onNotify={notify}
           />
         );
@@ -851,7 +864,7 @@ export default function App() {
           />
         );
       case 'seo_manager':
-        return <SEOManagerDashboard {...commonProps} onNavigate={navigate} />;
+        return <SEOManagerDashboard {...commonProps} onNavigate={navigate} onOpenLead={openLead} />;
       case 'executive':
         return (
           <ExecutiveDashboard
@@ -927,14 +940,12 @@ export default function App() {
         )}
 
         {loading &&
-        activePage !== 'users' &&
         activePage !== 'sheets' &&
         activePage !== 'manual_sheets' &&
         activePage !== 'schedule' &&
         activePage !== 'activity' &&
         activePage !== 'templates' &&
         activePage !== 'employees' &&
-        activePage !== 'state_analysis' &&
         activePage !== 'communication' &&
         activePage !== 'notifications' ? (
           <div className="space-y-4">
@@ -1120,14 +1131,6 @@ export default function App() {
                 />
               )}
 
-            {activePage === 'users' && authUser.role === 'super_admin' && (
-              <UserManagementPage onNotify={notify} />
-            )}
-
-            {activePage === 'state_analysis' && (
-              <StateAnalysisPage role={authUser.role} onOpenLead={openLead} />
-            )}
-
             {activePage === 'communication' && (
               <CommunicationPage
                 permissions={permissions}
@@ -1188,6 +1191,7 @@ export default function App() {
                 onSaveSettings={handleSaveSettings}
                 onAssignTokens={handleAssignTokens}
                 onColumnsChanged={handleRefreshColumns}
+                onCategoriesChanged={handleRefreshCategories}
                 onNavigate={navigate}
                 onNotify={notify}
               />

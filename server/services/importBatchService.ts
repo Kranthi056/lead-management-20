@@ -68,7 +68,7 @@ const IMPORT_KEYWORDS: Record<ImportFieldKey, string[]> = {
   state: ['state', 'province', 'region'],
   source: ['lead source', 'lead_source', 'source', 'channel', 'platform'],
   campaign: ['campaign name', 'campaign_name', 'campaign', 'ad name', 'ad_name', 'form name', 'form_name', 'adset_name', 'adset'],
-  product: ['product', 'program', 'programme', 'course', 'interested in', 'service', 'application'],
+  product: ['product category', 'product', 'category', 'program', 'programme', 'course', 'interested in', 'service', 'application'],
   enquiryDate: ['enquiry date', 'inquiry date', 'created_time', 'created_at', 'submitted at', 'date', 'timestamp', 'created'],
   value: ['deal value', 'estimated value', 'budget', 'value', 'amount'],
   notes: ['remarks', 'remark', 'comments', 'comment', 'notes', 'note', 'message', 'query', 'requirement', 'feedback'],
@@ -132,7 +132,7 @@ export interface ImportBatchDTO {
   sheetId: string;
   sheetCode: string;
   sheetName: string;
-  productId: string;
+  productId: string | null;
   productName: string;
   templateId: string | null;
   templateVersionId: string | null;
@@ -310,6 +310,10 @@ function guessColumn(header: string): { key: ImportFieldKey | null; confidence: 
     .trim();
   if (!h) return { key: null, confidence: 'unmapped' };
 
+  if (/(institut|college|organi|company|universit|school)/.test(h) && /\b(state|district|city|address|location|pin|zip|email|phone|contact)\b/.test(h)) {
+    // Keep Institution State / location / contact fields separate from Institution Name and Lead State
+    return { key: null, confidence: 'unmapped' };
+  }
   if (/(institut|college|organi|company|universit|school)/.test(h) && /name/.test(h)) {
     return { key: 'institute', confidence: 'high' };
   }
@@ -882,7 +886,7 @@ async function analyzeRows(params: {
         state: stateF.cleaned,
         source: sourceF.cleaned,
         campaign: campaignF.cleaned,
-        product: productName,
+        product: productName || productF.cleaned,
         enquiryDate: enquiryDateF.cleaned || defaultDate,
         value: valueF.cleaned,
         notes: notesF.cleaned,
@@ -917,7 +921,7 @@ function serializeBatchDTO(
     id: string;
     batchCode: string;
     sheetId: string;
-    productId: string;
+    productId: string | null;
     templateId?: string | null;
     templateVersionId?: string | null;
     templateName?: string;
@@ -954,7 +958,7 @@ function serializeBatchDTO(
     createdAt: Date;
     updatedAt: Date;
     sheet: { sheetCode: string; name: string };
-    product: { name: string };
+    product: { name: string } | null;
     allocations?: Array<{
       id: string;
       leadId: string;
@@ -979,8 +983,8 @@ function serializeBatchDTO(
     sheetId: batch.sheetId,
     sheetCode: batch.sheet.sheetCode,
     sheetName: batch.sheet.name,
-    productId: batch.productId,
-    productName: batch.product.name,
+    productId: batch.productId ?? null,
+    productName: batch.product?.name || '',
     templateId: batch.templateId ?? null,
     templateVersionId: batch.templateVersionId ?? null,
     templateName: batch.templateName || '',
@@ -1081,7 +1085,7 @@ async function getEligibleLeadsForSheet(sheetId: string): Promise<ImportBatchDTO
 
 export const importBatchService = {
   async uploadAndProcess(params: {
-    productId: string;
+    productId?: string;
     sheetName: string;
     description?: string;
     templateId?: string;
@@ -1092,9 +1096,13 @@ export const importBatchService = {
     actor: PublicUserDTO;
     ipAddress?: string;
   }): Promise<ImportBatchDTO> {
-    const product = await prisma.product.findUnique({ where: { id: params.productId } });
-    if (!product || !product.active) {
-      throw Object.assign(new Error('Please select a valid active product.'), { status: 400 });
+    const requestedProductId = (params.productId || '').trim();
+    let product: { id: string; name: string; active: boolean } | null = null;
+    if (requestedProductId) {
+      product = await prisma.product.findUnique({ where: { id: requestedProductId } });
+      if (!product || !product.active) {
+        throw Object.assign(new Error('Please select a valid active category / product, or leave it blank for a general upload.'), { status: 400 });
+      }
     }
 
     const sheetName = params.sheetName.trim();
@@ -1158,7 +1166,7 @@ export const importBatchService = {
       analysis = await analyzeRows({
         rawRows: parsed.rawRows,
         headerIdx: parsed.headerIdx,
-        productName: product.name,
+        productName: product?.name || '',
         cleaningRules,
         templateFields: selectedVersion?.fields,
       });
@@ -1187,7 +1195,7 @@ export const importBatchService = {
           createdById: params.actor.id,
           createdByName: params.actor.name,
           creatorRole: params.actor.role,
-          productId: product.id,
+          productId: product?.id ?? null,
           templateId: selectedTemplate?.id || null,
           templateVersionId: selectedVersion?.id || null,
           templateName: selectedTemplate?.name || '',
@@ -1210,7 +1218,7 @@ export const importBatchService = {
               actorName: params.actor.name,
               actorEmail: params.actor.email,
               actorRole: params.actor.role,
-              note: `Uploaded ${originalFilename} under product "${product.name}"${selectedTemplate ? ` using template "${selectedTemplate.name} (${selectedVersion?.versionLabel})"` : ''}. Processed ${analysis.stats.totalRows} row(s), awaiting confirmation.`,
+              note: `Uploaded ${originalFilename} ${product ? `under category "${product.name}"` : 'as a general file (no category selected)'}${selectedTemplate ? ` using template "${selectedTemplate.name} (${selectedVersion?.versionLabel})"` : ''}. Processed ${analysis.stats.totalRows} row(s), awaiting confirmation.`,
             },
           },
         },
@@ -1220,7 +1228,7 @@ export const importBatchService = {
         data: {
           batchCode,
           sheetId: sheet.id,
-          productId: product.id,
+          productId: product?.id ?? null,
           templateId: selectedTemplate?.id || null,
           templateVersionId: selectedVersion?.id || null,
           templateName: selectedTemplate?.name || '',
@@ -1285,7 +1293,7 @@ export const importBatchService = {
         batchCode: created.batchCode,
         sheetCode,
         sheetName,
-        product: product.name,
+        product: product?.name || '',
         templateName: selectedTemplate?.name || '',
         templateVersion: selectedVersion?.versionLabel || '',
         originalFilename,
@@ -1337,7 +1345,7 @@ export const importBatchService = {
     const analysis = await analyzeRows({
       rawRows: parsed.rawRows,
       headerIdx: parsed.headerIdx,
-      productName: batch.product.name,
+      productName: batch.product?.name || '',
       cleaningRules,
       mappingOverride: params.mapping,
       templateFields,
@@ -1483,6 +1491,24 @@ export const importBatchService = {
           if (m) maxInstCode = Math.max(maxInstCode, Number(m[1]));
         }
 
+        // Preload active categories so files uploaded without a selected category can route row-level product values
+        const activeProductRows = await tx.product.findMany({
+          where: { active: true },
+          select: { id: true, name: true, nameKey: true },
+        });
+        const activeProductByKey = new Map(activeProductRows.map((p) => [p.nameKey, p]));
+        const resolveRowProduct = (rowProduct: string): { product: string; productId: string | null } => {
+          if (batch.productId && batch.product?.name) {
+            return { product: batch.product.name, productId: batch.productId };
+          }
+          const trimmed = String(rowProduct || '').trim();
+          if (!trimmed) return { product: '', productId: null };
+          const key = trimmed.toLowerCase().replace(/\s+/g, ' ');
+          const matched = activeProductByKey.get(key);
+          if (matched) return { product: matched.name, productId: matched.id };
+          return { product: trimmed, productId: null };
+        };
+
         for (const row of previewRows) {
           if (row.classification === 'invalid' || row.classification === 'in_file_duplicate') {
             skipped++;
@@ -1518,9 +1544,12 @@ export const importBatchService = {
                 const inc = String(row.data[fk] || '');
                 if (!cur && inc) patch[fk] = inc;
               }
-              if (!existingLead.product && batch.product.name) {
-                patch.product = batch.product.name;
-                patch.productId = batch.productId;
+              if (!existingLead.product) {
+                const resolvedProd = resolveRowProduct(row.data.product);
+                if (resolvedProd.product) {
+                  patch.product = resolvedProd.product;
+                  patch.productId = resolvedProd.productId;
+                }
               }
               // Preserve imported extra/unknown columns in customFieldsJson without overwriting existing values
               if (extraEntries.length > 0) {
@@ -1630,6 +1659,8 @@ export const importBatchService = {
             }
           }
 
+          const resolvedProd = resolveRowProduct(row.data.product);
+
           const activitiesToCreate: Array<{
             at: string;
             by: string;
@@ -1657,7 +1688,7 @@ export const importBatchService = {
               newValue: batch.sheet.name,
               sourceSheetId: batch.sheetId,
               sourceSheetName: batch.sheet.name,
-              productName: batch.product.name,
+              productName: resolvedProd.product,
               campaignName: row.data.campaign || '',
               sourceEventKey: `batch:import:${batch.id}:${leadId}`,
               text: `Lead imported from sheet "${batch.sheet.name}" (Row ${row.rowNumber})`,
@@ -1673,7 +1704,7 @@ export const importBatchService = {
               activityType: 'remarks_added',
               sourceSheetId: batch.sheetId,
               sourceSheetName: batch.sheet.name,
-              productName: batch.product.name,
+              productName: resolvedProd.product,
               campaignName: row.data.campaign || '',
               text: row.data.notes,
             });
@@ -1688,7 +1719,7 @@ export const importBatchService = {
               activityType: 'remarks_added',
               sourceSheetId: batch.sheetId,
               sourceSheetName: batch.sheet.name,
-              productName: batch.product.name,
+              productName: resolvedProd.product,
               campaignName: row.data.campaign || '',
               text: extraNote,
             });
@@ -1716,8 +1747,8 @@ export const importBatchService = {
               source: row.data.source || '',
               campaign: row.data.campaign || '',
               campaignId,
-              product: batch.product.name,
-              productId: batch.productId,
+              product: resolvedProd.product,
+              productId: resolvedProd.productId,
               owner: '',
               status: 'New',
               enquiryDate: (row.data.enquiryDate || today).slice(0, 10),
@@ -1829,7 +1860,7 @@ export const importBatchService = {
       newValue: {
         batchCode: batch.batchCode,
         sheetCode: batch.sheet.sheetCode,
-        product: batch.product.name,
+        product: batch.product?.name || '',
         added,
         matchedExisting,
         updatedExisting,

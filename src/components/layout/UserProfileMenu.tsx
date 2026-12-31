@@ -99,7 +99,7 @@ export function UserProfileMenu({
               className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:bg-blue-50 hover:text-[var(--color-brand)] cursor-pointer transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              User Management
+              Account Control
             </button>
           )}
 

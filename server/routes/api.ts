@@ -729,7 +729,9 @@ const productSchema = z.object({
 
 apiRouter.get('/products', async (req: AuthenticatedRequest, res) => {
   try {
-    const includeInactive = req.query.includeInactive === 'true' && req.authUser?.role === 'super_admin';
+    const rawFlag = req.query.includeInactive;
+    const includeInactive =
+      (rawFlag === 'true' || rawFlag === '1') && req.authUser?.role === 'super_admin';
     const products = await productService.listProducts({ includeInactive });
     res.json({ products });
   } catch (err) {
@@ -759,6 +761,16 @@ apiRouter.patch('/products/:id', requireRole('super_admin'), async (req: Authent
     }
     const product = await productService.update(req.params.id, parsed.data, req.authUser!, getClientIp(req));
     res.json({ product });
+  } catch (err) {
+    const e = err as Error & { status?: number };
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+apiRouter.delete('/products/:id', requireRole('super_admin'), async (req: AuthenticatedRequest, res) => {
+  try {
+    const result = await productService.delete(req.params.id, req.authUser!, getClientIp(req));
+    res.json(result);
   } catch (err) {
     const e = err as Error & { status?: number };
     res.status(e.status || 400).json({ error: e.message });

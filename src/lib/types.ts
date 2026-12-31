@@ -43,6 +43,7 @@ export interface Product {
   active: boolean;
   sheetCount: number;
   leadCount: number;
+  batchCount?: number;
   createdAt: string;
   updatedAt: string;
 }

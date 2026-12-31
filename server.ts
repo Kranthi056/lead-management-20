@@ -27,6 +27,8 @@ import { permissionsRouter } from './server/routes/permissions.ts';
 import { directorRouter } from './server/routes/director.ts';
 import { stateAnalysisRouter } from './server/routes/stateAnalysis.ts';
 import { communicationRouter } from './server/routes/communication.ts';
+import { dailyReportsRouter } from './server/routes/dailyReports.ts';
+import { startDailyReportScheduler } from './server/services/dailyReportPdfService.ts';
 import { verifyCsrf } from './server/middleware/auth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -64,6 +66,7 @@ async function startServer() {
   app.use('/api/director', directorRouter);
   app.use('/api/state-analysis', stateAnalysisRouter);
   app.use('/api/communication', communicationRouter);
+  app.use('/api/daily-reports', dailyReportsRouter);
   app.use('/api', usersRouter);
   app.use('/api', apiRouter);
 
@@ -89,6 +92,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`IAE Lead Desk server listening on http://localhost:${PORT}`);
+    startDailyReportScheduler();
   });
 }
 

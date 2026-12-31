@@ -343,8 +343,8 @@ model ImportBatch {
   batchCode           String               @unique
   sheetId             String
   sheet               Sheet                @relation(fields: [sheetId], references: [id], onDelete: Restrict)
-  productId           String
-  product             Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productId           String?
+  product             Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
   templateId          String?
   templateVersionId   String?
   templateName        String               @default("")
@@ -923,3 +923,120 @@ model AppNotification {
   @@index([type])
   @@index([createdAt])
 }
+
+// ============================================================
+// Phase 5E–5G: Automatic Daily Work Collection, PDF Reports & Storage
+// ============================================================
+
+model DailyReportRun {
+  id                    String                     @id @default(cuid())
+  reportDate            String // YYYY-MM-DD (Asia/Kolkata)
+  timezone              String                     @default("Asia/Kolkata")
+  triggerMode           String                     @default("scheduled") // scheduled | manual | retry
+  status                String                     @default("collection_started") // collection_started | collection_completed | collection_failed | pdf_started | pdf_completed | pdf_failed | storage_completed | awaiting_retry
+  attemptCount          Int                        @default(1)
+  employeesWithWork     Int                        @default(0)
+  totalEmployeesScanned Int                        @default(0)
+  totalRecordsCollected Int                        @default(0)
+  individualPdfsCount   Int                        @default(0)
+  consolidatedPdfStatus String                     @default("pending") // pending | completed | failed | skipped
+  notificationStatus    String                     @default("pending") // pending | sent | partial | failed | skipped
+  errorMessage          String                     @default("")
+  triggeredByUserId     String?
+  triggeredByName       String                     @default("System Scheduler")
+  collectionStartedAt   DateTime?
+  collectionCompletedAt DateTime?
+  pdfStartedAt          DateTime?
+  pdfCompletedAt        DateTime?
+  storageCompletedAt    DateTime?
+  orgTotalsJson         String                     @default("{}")
+  leadStateJson         String                     @default("[]")
+  institutionStateJson  String                     @default("[]")
+  otherActivitiesJson   String                     @default("[]")
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+  employeeSummaries     DailyEmployeeWorkSummary[]
+  reportFiles           DailyReportFile[]
+
+  @@index([reportDate])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model DailyEmployeeWorkSummary {
+  id                            String         @id @default(cuid())
+  runId                         String
+  run                           DailyReportRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  reportDate                    String // YYYY-MM-DD (Asia/Kolkata)
+  employeeUserId                String
+  employeeCode                  String         @default("")
+  employeeName                  String         @default("")
+  employeeEmail                 String         @default("")
+  employeeRole                  String         @default("")
+  totalLeadsHandled             Int            @default(0)
+  newLeadsAdded                 Int            @default(0)
+  leadsUpdated                  Int            @default(0)
+  leadsAssigned                 Int            @default(0)
+  callsAttempted                Int            @default(0)
+  callsConnected                Int            @default(0)
+  callsNotConnected             Int            @default(0)
+  callsMissingOutcome           Int            @default(0)
+  followUpsCompleted            Int            @default(0)
+  followUpsPending              Int            @default(0)
+  meetingsCount                 Int            @default(0)
+  visitsCount                   Int            @default(0)
+  sheetsUploadedCount           Int            @default(0)
+  campaignsUpdatedCount         Int            @default(0)
+  otherActivitiesCount          Int            @default(0)
+  totalActivitiesCount          Int            @default(0)
+  leadStateBreakdownJson        String         @default("[]")
+  institutionStateBreakdownJson String         @default("[]")
+  activitiesJson                String         @default("[]")
+  pendingWorkJson               String         @default("[]")
+  missingOutcomesJson           String         @default("[]")
+  otherActivitiesJson           String         @default("[]")
+  status                        String         @default("collection_completed")
+  collectedAt                   DateTime       @default(now())
+  updatedAt                     DateTime       @updatedAt
+
+  @@unique([reportDate, employeeUserId])
+  @@index([reportDate])
+  @@index([employeeUserId])
+  @@index([runId])
+}
+
+model DailyReportFile {
+  id                  String         @id @default(cuid())
+  reportCode          String         @unique
+  runId               String
+  run                 DailyReportRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  reportDate          String // YYYY-MM-DD (Asia/Kolkata)
+  reportType          String // individual | consolidated
+  employeeUserId      String?
+  employeeCode        String         @default("")
+  employeeName        String         @default("")
+  employeeRole        String         @default("")
+  version             Int            @default(1)
+  isLatest            Boolean        @default(true)
+  filename            String
+  storageRelPath      String
+  fileSizeBytes       Int            @default(0)
+  sha256              String         @default("")
+  status              String         @default("generating") // generating | completed | failed | awaiting_retry
+  errorMessage        String         @default("")
+  generatedById       String?
+  generatedByName     String         @default("System Scheduler")
+  generatedAt         DateTime?
+  storedAt            DateTime?
+  summarySnapshotJson String         @default("{}")
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([reportDate])
+  @@index([reportType])
+  @@index([employeeUserId])
+  @@index([status])
+  @@index([isLatest])
+  @@index([runId])
+}
+
